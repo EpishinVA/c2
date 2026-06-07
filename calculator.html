@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Калькулятор</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      background: #1a1a2e;
+    }
+    .calc {
+      background: #16213e;
+      padding: 1rem;
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+      width: 280px;
+    }
+    #display {
+      width: 100%;
+      font-size: 2rem;
+      text-align: right;
+      padding: 0.75rem;
+      margin-bottom: 1rem;
+      border: none;
+      border-radius: 8px;
+      background: #0f3460;
+      color: #e8e8e8;
+    }
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    button {
+      font-size: 1.25rem;
+      padding: 1rem;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      background: #533483;
+      color: #fff;
+    }
+    button:hover { filter: brightness(1.15); }
+    button:active { transform: scale(0.97); }
+    button[data-action="clear"] {
+      background: #c0392b;
+    }
+    button.wide { grid-column: span 2; }
+  </style>
+</head>
+<body>
+  <div class="calc">
+    <input type="text" id="display" readonly value="0" aria-label="Результат">
+    <div class="keys">
+      <button type="button" data-action="clear">C</button>
+      <button type="button" data-action="back">⌫</button>
+      <button type="button" data-value="%">%</button>
+      <button type="button" data-value="/">÷</button>
+
+      <button type="button" data-value="7">7</button>
+      <button type="button" data-value="8">8</button>
+      <button type="button" data-value="9">9</button>
+      <button type="button" data-value="*">×</button>
+
+      <button type="button" data-value="4">4</button>
+      <button type="button" data-value="5">5</button>
+      <button type="button" data-value="6">6</button>
+      <button type="button" data-value="-">−</button>
+
+      <button type="button" data-value="1">1</button>
+      <button type="button" data-value="2">2</button>
+      <button type="button" data-value="3">3</button>
+      <button type="button" data-value="+">+</button>
+
+      <button type="button" class="wide" data-value="0">0</button>
+      <button type="button" data-value=".">.</button>
+      <button type="button" data-action="equals">=</button>
+    </div>
+  </div>
+
+  <script>
+    const display = document.getElementById('display');
+    let current = '0';
+    let resetOnNext = false;
+
+    function updateDisplay() {
+      display.value = current;
+    }
+
+    function appendDigit(d) {
+      if (resetOnNext) {
+        current = d === '.' ? '0.' : d;
+        resetOnNext = false;
+        return;
+      }
+      if (d === '.' && current.includes('.')) {
+        const parts = current.split(/[+\-*/%]/);
+        if (parts[parts.length - 1].includes('.')) return;
+      }
+      if (current === '0' && d !== '.') current = d;
+      else current += d;
+    }
+
+    function appendOperator(op) {
+      const last = current.slice(-1);
+      if ('+-*/%'.includes(last)) {
+        current = current.slice(0, -1) + op;
+      } else {
+        current += op;
+      }
+      resetOnNext = false;
+    }
+
+    function calculate() {
+      const expr = current.replace(/÷/g, '/').replace(/×/g, '*');
+      if (!/^[\d+\-*/.%()]+$/.test(expr)) {
+        current = 'Ошибка';
+        resetOnNext = true;
+        return;
+      }
+      try {
+        const result = Function('"use strict"; return (' + expr + ')')();
+        if (!Number.isFinite(result)) throw new Error();
+        current = String(+parseFloat(result.toPrecision(12)));
+        resetOnNext = true;
+      } catch {
+        current = 'Ошибка';
+        resetOnNext = true;
+      }
+    }
+
+    function handleInput(action, value) {
+      if (current === 'Ошибка' && action !== 'clear') {
+        current = '0';
+      }
+
+      if (action === 'clear') {
+        current = '0';
+        resetOnNext = false;
+      } else if (action === 'back') {
+        current = current.length > 1 ? current.slice(0, -1) : '0';
+      } else if (action === 'equals') {
+        calculate();
+      } else if ((value >= '0' && value <= '9') || value === '.') {
+        appendDigit(value);
+      } else if (value) {
+        appendOperator(value);
+      }
+
+      updateDisplay();
+    }
+
+    document.querySelector('.keys').addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      handleInput(btn.dataset.action, btn.dataset.value);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key >= '0' && e.key <= '9' || e.key === '.') {
+        e.preventDefault();
+        handleInput(null, e.key);
+      } else if ('+-*/%'.includes(e.key)) {
+        e.preventDefault();
+        handleInput(null, e.key);
+      } else if (e.key === 'Enter' || e.key === '=') {
+        e.preventDefault();
+        handleInput('equals');
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        handleInput('clear');
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleInput('back');
+      }
+    });
+  </script>
+</body>
+</html>
